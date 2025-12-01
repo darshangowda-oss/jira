@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Motivator Studio</title>
+    
+    <!-- 1. Tailwind CSS (Styling) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. React & ReactDOM (Core Framework) -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    
+    <!-- 3. Babel (Allows us to write JSX in the browser) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- 4. Lucide Icons (Icon Library) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Custom Tailwind Configuration to match your vibe -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    animation: {
+                        shimmer: 'shimmer 2s linear infinite',
+                    },
+                    keyframes: {
+                        shimmer: {
+                            '0%': { backgroundPosition: '200% 0' },
+                            '100%': { backgroundPosition: '-200% 0' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: rgba(156, 163, 175, 0.5);
+            border-radius: 20px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background-color: rgba(156, 163, 175, 0.8);
+        }
+        body {
+            overscroll-behavior: none; /* Prevent bounce on Mac */
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <!-- MAIN REACT APPLICATION CODE -->
+    <script type="text/babel">
+        // --- 1. CONFIGURATION ---
+        // PASTE YOUR GEMINI API KEY HERE
+        const GEMINI_API_KEY = ""; 
+
+        const { useState, useEffect, useMemo } = React;
+
+        // --- 2. ICON SYSTEM BRIDGE ---
+        // This converts the vanilla Lucide library into React Components
+        const createIcon = (name) => {
+            const iconData = lucide.icons[name];
+            if (!iconData) return () => null;
+            
+            return ({ size = 24, className, ...props }) => {
+                return React.createElement('svg', {
+                    ...props,
+                    width: size,
+                    height: size,
+                    viewBox: "0 0 24 24",
+                    fill: "none",
+                    stroke: "currentColor",
+                    strokeWidth: 2,
+                    strokeLinecap: "round",
+                    strokeLinejoin: "round",
+                    className: className,
+                    dangerouslySetInnerHTML: { 
+                        __html: iconData.map(child => {
+                            const [tag, attrs] = child;
+                            const attrString = Object.entries(attrs)
+                                .map(([key, val]) => `${key}="${val}"`).join(' ');
+                            return `<${tag} ${attrString} />`;
+                        }).join('') 
+                    }
+                });
+            };
+        };
+
+        // Initialize Icons
+        const Layout = createIcon('Layout');
+        const ListIcon = createIcon('List');
+        const PieChart = createIcon('PieChart');
+        const Plus = createIcon('Plus');
+        const Trash2 = createIcon('Trash2');
+        const Edit2 = createIcon('Edit2');
+        const CheckCircle = createIcon('CheckCircle');
+        const Circle = createIcon('Circle');
+        const Search = createIcon('Search');
+        const Zap = createIcon('Zap');
+        const Sparkles = createIcon('Sparkles');
+        const X = createIcon('X');
+        const Settings = createIcon('Settings');
+        const Palette = createIcon('Palette');
+        const Check = createIcon('Check');
+        const Activity = createIcon('Activity');
+        const Target = createIcon('Target');
+        const Trophy = createIcon('Trophy');
+        const RefreshCcw = createIcon('RefreshCcw');
+        const Archive = createIcon('Archive');
+        const AlertTriangle = createIcon('AlertTriangle');
+        const RotateCcw = createIcon('RotateCcw');
+        const Sun = createIcon('Sun');
+        const Moon = createIcon('Moon');
+        const Home = createIcon('Home');
+        const Quote = createIcon('Quote');
+        const Calendar = createIcon('Calendar');
+        const Lightbulb = createIcon('Lightbulb');
+        const Wand2 = createIcon('Wand2');
+
+        // --- 3. HELPER FUNCTIONS ---
+
+        const callGeminiAPI = async (prompt) => {
+            if (!GEMINI_API_KEY) return "Please add your API Key in the HTML file code.";
+            
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${GEMINI_API_KEY}`;
+            const payload = { contents: [{ parts: [{ text: prompt }] }] };
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const data = await response.json();
+                return data.candidates?.[0]?.content?.parts?.[0]?.text || "Could not generate content.";
+            } catch (error) {
+                console.error(error);
+                return "AI is taking a nap. Try again later.";
+            }
+        };
+
+        const PRESET_COLORS = [
+            '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4',
+            '#3b82f6', '#6366f1', '#8b5cf6', '#d946ef', '#f43f5e'
+        ];
+
+        const MOTIVATIONAL_QUOTES = [
+            "The only way to do great work is to love what you do.",
+            "It always seems impossible until it's done.",
+            "Don't watch the clock; do what it does. Keep going.",
+            "The future depends on what you do today.",
+            "Believe you can and you're halfway there.",
+            "Quality is not an act, it is a habit.",
+            "Start where you are. Use what you have. Do what you can.",
+            "Success is the sum of small efforts, repeated day in and day out.",
+            "Your limitation—it's only your imagination.",
+            "Push yourself, because no one else is going to do it for you.",
+            "Great things never come from comfort zones.",
+            "Dream it. Wish it. Do it."
+        ];
+
+        // --- 4. COMPONENTS ---
+
+        const Button = ({ children, onClick, variant = 'primary', className = '', icon: Icon, isLoading = false, ...props }) => {
+            const baseStyle = `inline-flex items-center justify-center px-5 py-2.5 rounded-xl font-bold transition-all focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transform active:translate-x-[2px] active:translate-y-[2px] active:shadow-none relative overflow-hidden`;
+            
+            const variants = {
+                primary: `bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:text-white hover:border-black hover:bg-gradient-to-r hover:from-[var(--accent-from)] hover:to-[var(--accent-to)]`,
+                secondary: `bg-white text-black border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:bg-gray-50`,
+                ghost: "text-gray-600 hover:bg-gray-100/50 hover:text-black",
+                danger: "bg-red-50 text-red-600 border-2 border-red-100 hover:bg-red-100",
+                ai: `bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white border-2 border-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] hover:opacity-90 animate-shimmer bg-[length:200%_100%]`,
+            };
+
+            return (
+                <button onClick={onClick} className={`${baseStyle} ${variants[variant]} ${className}`} disabled={isLoading || props.disabled} {...props}>
+                    {isLoading ? <div className="w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin mr-2" /> : (Icon && <Icon size={18} className="mr-2" />)}
+                    {children}
+                </button>
+            );
+        };
+
+        const PriorityBadge = ({ priority }) => {
+            const colors = {
+                high: 'bg-red-100 text-red-700 border-red-500',
+                medium: 'bg-orange-100 text-orange-700 border-orange-500',
+                low: 'bg-green-100 text-green-700 border-green-500',
+            };
+            return <span className={`px-2 py-1 rounded-md text-xs font-bold uppercase tracking-wide border-2 ${colors[priority]}`}>{priority}</span>;
+        };
+
+        const PrioritySlider = ({ defaultValue }) => {
+            const map = { low: '1', medium: '2', high: '3' };
+            const [val, setVal] = useState(map[defaultValue] || '2');
+            return (
+                <div className="space-y-3">
+                    <input type="range" name="priority" min="1" max="3" step="1" value={val} onChange={(e) => setVal(e.target.value)} className="w-full h-3 bg-gray-200 rounded-full appearance-none cursor-pointer accent-[var(--accent-from)] border-2 border-black" />
+                    <div className="flex justify-between text-xs font-bold uppercase tracking-wider">
+                        <span className={`${val === '1' ? 'text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)] scale-110' : 'text-gray-400'} transition-all`}>Low</span>
+                        <span className={`${val === '2' ? 'text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)] scale-110' : 'text-gray-400'} transition-all`}>Medium</span>
+                        <span className={`${val === '3' ? 'text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)] scale-110' : 'text-gray-400'} transition-all`}>High</span>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- 5. MAIN APP ---
+
+        function App() {
+            // Data State
+            const [tasks, setTasks] = useState(() => JSON.parse(localStorage.getItem('motivator-tasks')) || [{ id: 't-1', title: 'Plan the big launch', status: 'done', priority: 'high', date: new Date().toISOString() }]);
+            const [deletedTasks, setDeletedTasks] = useState(() => JSON.parse(localStorage.getItem('motivator-deleted-tasks')) || []);
+            const [appSettings, setAppSettings] = useState(() => {
+                const saved = JSON.parse(localStorage.getItem('motivator-settings'));
+                return saved ? { ...saved, accentColor: saved.accentColor || '#8b5cf6' } : { theme: 'light', accentColor: '#8b5cf6', customBg: '', username: 'Dreamer', title: 'My Vision Board' };
+            });
+
+            // UI State
+            const [currentView, setCurrentView] = useState('home');
+            const [isModalOpen, setIsModalOpen] = useState(false);
+            const [editingTask, setEditingTask] = useState(null);
+            const [draggedTaskId, setDraggedTaskId] = useState(null);
+            const [showConfetti, setShowConfetti] = useState(false);
+            const [searchQuery, setSearchQuery] = useState('');
+            const [isSearchOpen, setIsSearchOpen] = useState(false);
+            const [currentQuote, setCurrentQuote] = useState(MOTIVATIONAL_QUOTES[0]);
+            const [isAiLoading, setIsAiLoading] = useState(false);
+            const [aiAdvice, setAiAdvice] = useState(null);
+            
+            // Modal state
+            const [confirmation, setConfirmation] = useState({ isOpen: false, type: null, id: null, title: '', message: '' });
+
+            // Persistence
+            useEffect(() => localStorage.setItem('motivator-tasks', JSON.stringify(tasks)), [tasks]);
+            useEffect(() => localStorage.setItem('motivator-deleted-tasks', JSON.stringify(deletedTasks)), [deletedTasks]);
+            useEffect(() => localStorage.setItem('motivator-settings', JSON.stringify(appSettings)), [appSettings]);
+            
+            useEffect(() => {
+                refreshQuote();
+            }, []);
+
+            const refreshQuote = () => setCurrentQuote(MOTIVATIONAL_QUOTES[Math.floor(Math.random() * MOTIVATIONAL_QUOTES.length)]);
+
+            // Styles & Computed
+            const isDark = appSettings.theme === 'dark';
+            const styles = {
+                bg: appSettings.customBg ? '' : (isDark ? 'bg-slate-900' : 'bg-yellow-50'),
+                card: isDark ? 'bg-slate-800 border-2 border-white text-white shadow-[4px_4px_0px_0px_rgba(255,255,255,1)]' : 'bg-white border-2 border-black text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]',
+                glass: isDark ? 'bg-slate-800 border-2 border-white text-white shadow-[4px_4px_0px_0px_rgba(255,255,255,1)]' : 'bg-white border-2 border-black text-black shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]',
+                text: isDark ? 'text-white' : 'text-black',
+                subText: isDark ? 'text-slate-400' : 'text-gray-500',
+                border: isDark ? 'border-white' : 'border-black',
+            };
+
+            const filteredTasks = useMemo(() => {
+                if (!searchQuery) return tasks;
+                return tasks.filter(t => t.title.toLowerCase().includes(searchQuery.toLowerCase()));
+            }, [tasks, searchQuery]);
+
+            const stats = useMemo(() => {
+                const done = tasks.filter(t => t.status === 'done').length;
+                const active = tasks.filter(t => t.status !== 'done').length;
+                const total = tasks.length;
+                const progress = total === 0 ? 0 : Math.round((done / total) * 100);
+                return { done, active, total, progress };
+            }, [tasks]);
+
+            // --- Handlers ---
+
+            const handleAddTask = (e) => {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const priorityMap = { '1': 'low', '2': 'medium', '3': 'high' };
+                const priorityVal = formData.get('priority') || '2';
+                const newTask = {
+                    id: editingTask ? editingTask.id : `t-${Date.now()}`,
+                    title: formData.get('title'),
+                    priority: priorityMap[priorityVal],
+                    status: editingTask ? editingTask.status : 'pending',
+                    description: formData.get('description'),
+                    date: new Date().toISOString(),
+                };
+                if (editingTask) {
+                    if (editingTask.status !== 'done' && newTask.status === 'done') setShowConfetti(true);
+                    setTasks(tasks.map(t => t.id === editingTask.id ? newTask : t));
+                } else {
+                    setTasks([...tasks, newTask]);
+                }
+                closeModal();
+            };
+
+            // AI Features
+            const handleMagicEnhance = async () => {
+                const title = document.getElementById('task-title-input').value;
+                const desc = document.querySelector('textarea[name="description"]').value;
+                if (!title) return alert("Enter a title first!");
+                setIsAiLoading(true);
+                const prompt = `Act as a productivity coach. Goal: "${title}". Description: "${desc}". Rewrite description to be punchy, motivating and actionable (max 30 words). Neo-brutalist style.`;
+                const res = await callGeminiAPI(prompt);
+                document.querySelector('textarea[name="description"]').value = res;
+                setIsAiLoading(false);
+            };
+
+            const handleGetCoachAdvice = async () => {
+                setIsAiLoading(true);
+                const prompt = `Productivity stats: ${stats.done} done, ${stats.active} active, ${stats.progress}% total. Give me a 1-sentence neo-brutalist pep talk.`;
+                const res = await callGeminiAPI(prompt);
+                setAiAdvice(res);
+                setIsAiLoading(false);
+            };
+
+            // Drag
+            const onDragStart = (e, taskId) => { setDraggedTaskId(taskId); e.dataTransfer.effectAllowed = "move"; };
+            const onDragOver = (e) => e.preventDefault();
+            const onDrop = (e, status) => {
+                e.preventDefault();
+                if (draggedTaskId) {
+                    const task = tasks.find(t => t.id === draggedTaskId);
+                    if (task && task.status !== 'done' && status === 'done') setShowConfetti(true);
+                    setTasks(tasks.map(t => t.id === draggedTaskId ? { ...t, status } : t));
+                    setDraggedTaskId(null);
+                }
+            };
+
+            // Actions & Modal
+            const requestDeleteTask = (id) => setConfirmation({ isOpen: true, type: 'delete', id, title: 'Move to Trash?', message: 'Moved to archives.' });
+            const requestPermanentDelete = (id) => setConfirmation({ isOpen: true, type: 'permanent-delete', id, title: 'Delete Forever?', message: 'Cannot be undone.' });
+            const requestResetBoard = () => setConfirmation({ isOpen: true, type: 'reset', id: null, title: 'Reset Board?', message: 'Wipes all active tasks.' });
+            
+            const handleConfirmAction = () => {
+                if (confirmation.type === 'delete') {
+                    const t = tasks.find(t => t.id === confirmation.id);
+                    if (t) { setDeletedTasks([t, ...deletedTasks]); setTasks(tasks.filter(t => t.id !== confirmation.id)); }
+                } else if (confirmation.type === 'permanent-delete') {
+                    setDeletedTasks(deletedTasks.filter(t => t.id !== confirmation.id));
+                } else if (confirmation.type === 'reset') {
+                    setDeletedTasks([...deletedTasks, ...tasks]); setTasks([]); setCurrentView('board'); setShowConfetti(true);
+                }
+                setConfirmation({ ...confirmation, isOpen: false });
+            };
+
+            const handleRestoreTask = (id) => {
+                const t = deletedTasks.find(t => t.id === id);
+                if (t) { setTasks([...tasks, t]); setDeletedTasks(deletedTasks.filter(t => t.id !== id)); }
+            };
+
+            const openModal = (t) => { setEditingTask(t); setIsModalOpen(true); };
+            const closeModal = () => { setIsModalOpen(false); setEditingTask(null); };
+            const updateSetting = (key, val) => setAppSettings(prev => ({ ...prev, [key]: val }));
+
+            // --- Sub-Components ---
+
+            const KanbanBoard = () => (
+                <div className="flex flex-col md:flex-row gap-6 h-full overflow-x-auto">
+                    {Object.entries({ pending: { label: 'To Do', icon: Circle }, started: { label: 'In Progress', icon: Zap }, done: { label: 'Completed', icon: CheckCircle } }).map(([key, config]) => (
+                        <div key={key} className="flex-1 min-w-[300px] rounded-2xl p-4 transition-all duration-300" onDragOver={onDragOver} onDrop={(e) => onDrop(e, key)}>
+                            <div className="flex items-center justify-between mb-6 px-2">
+                                <h3 className={`font-black text-xl flex items-center gap-3 ${styles.text} uppercase tracking-tight`}>
+                                    <config.icon size={24} className="text-[var(--accent-from)]" />{config.label}
+                                </h3>
+                                <span className={`px-3 py-1 rounded-lg border-2 ${styles.border} font-bold ${isDark ? 'bg-slate-700' : 'bg-white'}`}>
+                                    {filteredTasks.filter(t => t.status === key).length}
+                                </span>
+                            </div>
+                            <div className="space-y-4">
+                                {filteredTasks.filter(t => t.status === key).map(task => (
+                                    <div key={task.id} draggable onDragStart={(e) => onDragStart(e, task.id)} onClick={() => openModal(task)} className={`group relative p-5 rounded-xl ${styles.card} cursor-grab active:cursor-grabbing hover:-translate-y-1 transition-all`}>
+                                        <div className="flex justify-between items-start mb-3">
+                                            <span className={`font-bold text-lg leading-snug ${styles.text}`}>{task.title}</span>
+                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <button onClick={(e) => { e.stopPropagation(); openModal(task); }} className="p-1.5 hover:bg-black/5 rounded text-blue-500"><Edit2 size={16} /></button>
+                                                <button onClick={(e) => { e.stopPropagation(); requestDeleteTask(task.id); }} className="p-1.5 hover:bg-black/5 rounded text-red-500"><Trash2 size={16} /></button>
+                                            </div>
+                                        </div>
+                                        {task.description && <p className={`text-sm mb-4 line-clamp-2 font-medium ${styles.subText}`}>{task.description}</p>}
+                                        <div className="flex items-center justify-between mt-2 pt-3 border-t-2 border-dashed border-gray-200"><PriorityBadge priority={task.priority} /></div>
+                                    </div>
+                                ))}
+                                {filteredTasks.filter(t => t.status === key).length === 0 && (
+                                    <div className={`flex flex-col items-center justify-center py-12 text-center opacity-40 border-2 border-dashed rounded-xl ${styles.border} text-sm font-bold uppercase`}>Empty</div>
+                                )}
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+
+            const HomeView = () => (
+                <div className="flex flex-col h-full gap-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className={`relative p-4 rounded-xl overflow-hidden border-2 ${styles.border} ${isDark ? 'bg-slate-800' : 'bg-white'} shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] flex-shrink-0`}>
+                        <div className="absolute top-0 right-0 p-2 opacity-10"><Quote size={60} className="text-[var(--accent-from)]" /></div>
+                        <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+                            <div>
+                                <div className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-2 ${styles.subText}`}><Calendar size={10}/> {new Date().toLocaleDateString()}</div>
+                                <h2 className={`text-xl font-black ${styles.text}`}>Hi, {appSettings.username}!</h2>
+                            </div>
+                            <div className="flex-1 md:text-right pr-8"><p className={`text-base font-bold leading-tight italic ${styles.text} opacity-90`}>"{currentQuote}"</p></div>
+                            <button onClick={refreshQuote} className={`p-1.5 rounded-full hover:bg-black/5 transition-colors ${styles.text} absolute top-2 right-2 md:static`}><RefreshCcw size={14} /></button>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3 flex-shrink-0">
+                        {/* Active */}
+                        <div className={`p-3 rounded-xl ${styles.card} flex flex-col justify-between h-20 relative overflow-hidden group hover:-translate-y-1 transition-transform`}>
+                            <div className="flex justify-between items-start z-10"><span className={`text-[10px] font-bold uppercase tracking-wider ${styles.subText}`}>Active</span><div className={`p-1 rounded bg-gradient-to-br from-[var(--accent-from)] to-[var(--accent-to)] text-white border-2 ${styles.border}`}><Target size={12}/></div></div>
+                            <div className={`text-2xl font-black z-10 ${styles.text}`}>{stats.active}</div>
+                        </div>
+                        {/* Done */}
+                        <div className={`p-3 rounded-xl ${styles.card} flex flex-col justify-between h-20 relative overflow-hidden group hover:-translate-y-1 transition-transform`}>
+                            <div className="flex justify-between items-start z-10"><span className={`text-[10px] font-bold uppercase tracking-wider ${styles.subText}`}>Done</span><div className="p-1 rounded bg-green-500 text-white border-2 border-black"><Trophy size={12}/></div></div>
+                            <div className="flex items-end gap-1 z-10"><span className={`text-2xl font-black ${styles.text}`}>{stats.done}</span><span className={`text-[10px] font-bold mb-1 ${styles.subText} opacity-60`}>/ {stats.total}</span></div>
+                        </div>
+                        {/* AI Coach */}
+                        <div className={`p-3 rounded-xl ${styles.card} flex flex-col justify-center h-20 relative overflow-hidden hover:-translate-y-1 transition-transform`}>
+                            {aiAdvice ? (
+                                <div className="relative z-10 flex flex-col h-full justify-between"><div className="flex justify-between items-start"><span className={`text-[10px] font-bold uppercase tracking-wider ${styles.subText}`}>Coach</span><button onClick={() => setAiAdvice(null)}><X size={12}/></button></div><p className={`text-[10px] font-bold leading-tight ${styles.text} italic overflow-y-auto`}>"{aiAdvice}"</p></div>
+                            ) : (
+                                <>
+                                    <div className="flex justify-between mb-1 items-end"><span className={`text-[10px] font-bold uppercase tracking-wider ${styles.text}`}>Progress</span><span className={`text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)]`}>{stats.progress}%</span></div>
+                                    <div className={`h-3 border-2 ${styles.border} rounded-full overflow-hidden bg-gray-200 dark:bg-slate-700 relative`}><div className="h-full bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)] transition-all duration-1000" style={{ width: `${stats.progress}%` }}></div></div>
+                                    <button onClick={handleGetCoachAdvice} className="absolute inset-0 w-full h-full opacity-0">Get Advice</button>
+                                </>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 flex-1 min-h-0">
+                        <div className={`p-3 rounded-xl ${styles.glass} flex flex-col items-center justify-center text-center h-full overflow-hidden`}>
+                            <div className="relative w-24 h-24 mb-2 group shrink-0">
+                                <svg className="w-full h-full transform -rotate-90">
+                                    <circle cx="48" cy="48" r="40" fill="none" stroke="currentColor" className={isDark ? "text-slate-700" : "text-gray-200"} strokeWidth="8" />
+                                    <defs><linearGradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stopColor="var(--accent-from)" /><stop offset="100%" stopColor="var(--accent-to)" /></linearGradient></defs>
+                                    <circle cx="48" cy="48" r="40" fill="none" stroke="url(#progressGradient)" className="transition-all duration-1000 ease-out" strokeWidth="8" strokeDasharray={2 * Math.PI * 40} strokeDashoffset={2 * Math.PI * 40 * (1 - stats.progress / 100)} strokeLinecap="round" />
+                                </svg>
+                                <div className="absolute inset-0 flex flex-col items-center justify-center"><span className={`text-xl font-black ${styles.text}`}>{stats.progress}%</span></div>
+                            </div>
+                            <h3 className={`text-sm font-black uppercase ${styles.text}`}>Status</h3>
+                        </div>
+                        <div className={`p-3 rounded-xl ${styles.glass} flex flex-col h-full overflow-hidden`}>
+                            <h3 className={`text-sm font-black uppercase ${styles.text} mb-2 text-center`}>Priorities</h3>
+                            <div className="flex-1 flex items-center justify-center relative min-h-0">
+                                <div className="w-24 h-24 rounded-full border-4 border-white shadow-[0_0_20px_rgba(0,0,0,0.1)] relative overflow-hidden shrink-0" style={{ background: `conic-gradient(#ef4444 0% ${(tasks.filter(t => t.priority === 'high').length / stats.total) * 100}%, #f97316 ${(tasks.filter(t => t.priority === 'high').length / stats.total) * 100}% ${(tasks.filter(t => t.priority === 'high').length + tasks.filter(t => t.priority === 'medium').length) / stats.total * 100}%, #22c55e ${(tasks.filter(t => t.priority === 'high').length + tasks.filter(t => t.priority === 'medium').length) / stats.total * 100}% 100%)` }}><div className={`absolute inset-2 rounded-full ${isDark ? 'bg-slate-800' : 'bg-white'}`}></div></div>
+                                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"><span className={`font-black text-lg ${styles.text}`}>{stats.total}</span></div>
+                            </div>
+                            <div className="grid grid-cols-3 gap-1 mt-2 text-center shrink-0">
+                                <div><div className="w-2 h-2 rounded-full bg-red-500 mx-auto mb-1"></div><div className="text-[10px] opacity-60">{tasks.filter(t => t.priority === 'high').length}</div></div>
+                                <div><div className="w-2 h-2 rounded-full bg-orange-500 mx-auto mb-1"></div><div className="text-[10px] opacity-60">{tasks.filter(t => t.priority === 'medium').length}</div></div>
+                                <div><div className="w-2 h-2 rounded-full bg-green-500 mx-auto mb-1"></div><div className="text-[10px] opacity-60">{tasks.filter(t => t.priority === 'low').length}</div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // --- MAIN RENDER ---
+            return (
+                <div className={`flex h-screen ${styles.bg} ${styles.text} font-sans transition-colors duration-200 overflow-hidden`} style={{ '--accent-from': appSettings.accentColor, '--accent-to': appSettings.accentColor, backgroundColor: appSettings.customBg || undefined }}>
+                    
+                    {/* Confetti */}
+                    {showConfetti && <div className="fixed inset-0 pointer-events-none z-50"><div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-full overflow-hidden">{[...Array(30)].map((_, i) => <div key={i} className="absolute top-0 animate-shimmer" style={{ left: `${Math.random()*100}%`, animationDuration: `${Math.random()*2+1}s`, backgroundColor: PRESET_COLORS[Math.floor(Math.random()*PRESET_COLORS.length)], width: '8px', height: '8px', borderRadius: '50%' }}></div>)}</div></div>}
+
+                    {/* Sidebar */}
+                    <div className="w-72 flex-shrink-0 transition-all duration-300 relative z-20 flex flex-col">
+                        <div className={`h-full m-4 rounded-xl ${styles.glass} flex flex-col overflow-hidden relative`}>
+                            <div className={`p-6 flex items-center justify-center border-b-2 ${styles.border} min-h-[88px]`}><div className="flex items-center"><div className={`w-10 h-10 rounded-lg bg-gradient-to-br from-[var(--accent-from)] to-[var(--accent-to)] border-2 ${styles.border} flex items-center justify-center text-white font-bold text-xl shadow-[2px_2px_0px_0px_rgba(0,0,0,0.2)] flex-shrink-0 transition-all`}><Sparkles size={20} /></div><div className="ml-3 overflow-hidden whitespace-nowrap"><h1 className="font-black text-lg leading-tight uppercase tracking-tighter">Motivator</h1><p className="text-[10px] uppercase tracking-widest font-bold opacity-60">Studio</p></div></div></div>
+                            <div className="flex-1 py-6 px-3 space-y-3 flex flex-col items-center">
+                                {[{ id: 'home', label: 'Home', icon: Home }, { id: 'board', label: 'Board', icon: Layout }, { id: 'list', label: 'List', icon: ListIcon }, { id: 'settings', label: 'Setup', icon: Settings }].map(item => (
+                                    <button key={item.id} onClick={() => setCurrentView(item.id)} className={`w-full flex items-center px-4 py-3.5 rounded-xl transition-all duration-200 font-bold ${currentView === item.id ? `text-transparent bg-clip-text bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)] bg-white/50 border-2 border-transparent` : `hover:bg-black/5 ${styles.subText} hover:text-black`}`}><item.icon size={22} className={`flex-shrink-0 ${currentView === item.id ? 'stroke-[var(--accent-from)] stroke-[3px]' : ''}`} /><span className={`ml-3 ${currentView === item.id ? 'text-[var(--accent-from)]' : ''}`}>{item.label}</span></button>
+                                ))}
+                            </div>
+                            <div className="p-4 mt-auto"><div className={`rounded-xl p-3 border-2 ${styles.border} ${isDark ? 'bg-slate-700' : 'bg-gray-50'} flex items-center gap-3 transition-all`}><div className={`w-8 h-8 rounded-full bg-yellow-400 border-2 border-black flex items-center justify-center text-black font-bold text-xs flex-shrink-0`}>{appSettings.username.charAt(0).toUpperCase()}</div><div className="overflow-hidden"><div className={`font-bold text-sm truncate ${styles.text}`}>{appSettings.username}</div></div></div></div>
+                        </div>
+                    </div>
+
+                    {/* Main Content */}
+                    <main className="flex-1 flex flex-col overflow-hidden p-8 pt-2">
+                        <header className="py-6 flex items-center justify-between flex-shrink-0">
+                            <div><h2 className={`text-3xl md:text-4xl font-black ${styles.text} uppercase tracking-tighter`}>{currentView === 'board' ? 'Your Board' : currentView === 'list' ? 'Master List' : currentView === 'home' ? 'Dashboard' : 'Settings'}</h2></div>
+                            <div className="flex items-center gap-4">
+                                {currentView !== 'settings' && (
+                                    <>
+                                        <div className={`relative flex items-center transition-all duration-300 ${isSearchOpen ? 'w-48 sm:w-64' : 'w-12'}`}><button onClick={() => setIsSearchOpen(!isSearchOpen)} className={`absolute left-0 z-10 w-12 h-12 rounded-xl border-2 ${styles.border} ${isDark ? 'bg-slate-800' : 'bg-white'} hover:bg-gradient-to-r hover:from-[var(--accent-from)] hover:to-[var(--accent-to)] hover:text-white transition-colors shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none flex items-center justify-center`}><Search size={20} /></button><input type="text" placeholder="Search..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className={`h-12 pl-14 pr-4 rounded-xl border-2 ${styles.border} font-bold focus:outline-none focus:shadow-[4px_4px_0px_0px_var(--accent-from)] bg-transparent ${styles.text} transition-all duration-300 ${isSearchOpen ? 'w-full opacity-100' : 'w-0 opacity-0 border-none'}`} /></div>
+                                        <Button onClick={() => openModal()} variant="primary" icon={Plus}><span className="hidden sm:inline">New Goal</span><span className="sm:hidden">Add</span></Button>
+                                    </>
+                                )}
+                            </div>
+                        </header>
+
+                        <div className="flex-1 min-h-0 overflow-y-auto pr-2 custom-scrollbar">
+                            {currentView === 'home' && <HomeView />}
+                            {currentView === 'board' && <KanbanBoard />}
+                            {currentView === 'list' && (
+                                <div className={`rounded-xl ${styles.glass} overflow-hidden`}>
+                                    <table className="w-full text-left">
+                                        <thead className={`border-b-2 ${styles.border} bg-gray-50/50`}><tr><th className={`px-6 py-4 font-black text-xs uppercase tracking-wider ${styles.text}`}>Mission</th><th className={`px-6 py-4 font-black text-xs uppercase tracking-wider ${styles.text}`}>Status</th><th className={`px-6 py-4 font-black text-xs uppercase tracking-wider ${styles.text}`}>Priority</th><th className="px-6 py-4 text-right"></th></tr></thead>
+                                        <tbody className={`divide-y-2 ${isDark ? 'divide-slate-700' : 'divide-gray-100'}`}>
+                                            {filteredTasks.map(task => (
+                                                <tr key={task.id} className="hover:bg-black/5 transition-colors group">
+                                                    <td className={`px-6 py-4 font-bold ${styles.text}`}>{task.title}</td>
+                                                    <td className="px-6 py-4"><span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border-2 border-black text-xs font-bold uppercase ${task.status === 'done' ? 'bg-green-300 text-black' : task.status === 'started' ? 'bg-blue-300 text-black' : 'bg-gray-200 text-black'}`}>{task.status === 'started' ? 'In Progress' : task.status}</span></td>
+                                                    <td className="px-6 py-4"><PriorityBadge priority={task.priority} /></td>
+                                                    <td className="px-6 py-4 text-right"><div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity"><button onClick={(e) => { e.stopPropagation(); openModal(task); }} className="text-blue-500 hover:bg-blue-50 p-2 rounded-lg transition-colors"><Edit2 size={18} /></button><button onClick={(e) => { e.stopPropagation(); requestDeleteTask(task.id); }} className="text-red-500 hover:bg-red-50 p-2 rounded-lg transition-colors"><Trash2 size={18} /></button></div></td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                            {currentView === 'settings' && (
+                                <div className="max-w-3xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                    <div className={`p-8 rounded-xl ${styles.glass}`}>
+                                        <h3 className={`text-xl font-black uppercase ${styles.text} mb-6 flex items-center gap-2`}><Palette className="text-[var(--accent-from)]" /> Studio Settings</h3>
+                                        <div className="space-y-8">
+                                            <div><label className={`block text-sm font-bold uppercase tracking-wider mb-2 ${styles.text}`}>Nickname</label><input type="text" value={appSettings.username} onChange={(e) => updateSetting('username', e.target.value)} className={`w-full px-4 py-3 rounded-xl font-bold border-2 ${styles.border} focus:outline-none focus:shadow-[4px_4px_0px_0px_var(--accent-from)] transition-all bg-transparent`} /></div>
+                                            <div>
+                                                <label className={`block text-sm font-bold uppercase tracking-wider mb-4 ${styles.text}`}>Power Color</label>
+                                                <div className="grid grid-cols-5 md:grid-cols-10 gap-3">
+                                                    {PRESET_COLORS.map((color) => (
+                                                        <button key={color} onClick={() => updateSetting('accentColor', color)} className={`w-10 h-10 rounded-lg border-2 border-black shadow-sm transition-all hover:scale-110 flex items-center justify-center relative`} style={{ backgroundColor: color }}>
+                                                            {appSettings.accentColor === color && <div className="absolute inset-0 flex items-center justify-center"><Check size={16} className="text-white drop-shadow-md" /></div>}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                            <div><label className={`block text-sm font-bold uppercase tracking-wider mb-4 ${styles.text}`}>Custom Background</label><div className="flex items-center gap-4"><input type="color" value={appSettings.customBg || '#ffffff'} onChange={(e) => updateSetting('customBg', e.target.value)} className="w-12 h-12 rounded-lg border-2 border-black cursor-pointer p-0 overflow-hidden" /><button onClick={() => updateSetting('customBg', '')} className="px-4 py-2 border-2 border-black rounded-lg font-bold hover:bg-gray-100 flex items-center gap-2 text-sm"><RotateCcw size={14}/> Default</button></div></div>
+                                            <div><label className={`block text-sm font-bold uppercase tracking-wider mb-4 ${styles.text}`}>Ambience</label><div className={`flex p-1 rounded-xl w-fit border-2 ${styles.border} ${isDark ? 'bg-slate-700' : 'bg-gray-100'}`}>{['light', 'dark'].map((mode) => (<button key={mode} onClick={() => updateSetting('theme', mode)} className={`flex items-center gap-2 px-6 py-2 rounded-lg transition-all font-bold uppercase text-sm ${appSettings.theme === mode ? `bg-gradient-to-r from-[var(--accent-from)] to-[var(--accent-to)] text-white shadow-sm border-2 ${styles.border}` : styles.subText}`}>{mode === 'light' ? <Sun size={16} /> : <Moon size={16} />}<span className="capitalize">{mode}</span></button>))}</div></div>
+                                        </div>
+                                    </div>
+                                    <div className={`p-8 rounded-xl ${styles.glass}`}>
+                                        <h3 className={`text-xl font-black uppercase ${styles.text} mb-6 flex items-center gap-2`}><RotateCcw className="text-[var(--accent-from)]" /> Data Management</h3>
+                                        <div className="space-y-6">
+                                            <div className="flex items-center justify-between p-4 border-2 border-dashed border-red-300 rounded-xl bg-red-50 dark:bg-red-900/10"><div><h4 className="font-bold text-red-600 dark:text-red-400">Reset Board</h4><p className="text-xs text-red-500 dark:text-red-400/70 mt-1">Clears active tasks.</p></div><Button onClick={requestResetBoard} variant="danger" icon={AlertTriangle}>Clear All</Button></div>
+                                            <div>
+                                                <h4 className={`font-bold uppercase text-sm mb-4 ${styles.text} flex items-center gap-2`}><Archive size={16}/> Trash Bin ({deletedTasks.length})</h4>
+                                                {deletedTasks.length > 0 ? (
+                                                    <div className="space-y-2 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+                                                        {deletedTasks.map(task => (
+                                                            <div key={task.id} className={`flex items-center justify-between p-3 rounded-lg border-2 ${styles.border} ${isDark ? 'bg-slate-800' : 'bg-gray-50'}`}>
+                                                                <div><div className={`font-bold text-sm ${styles.text}`}>{task.title}</div><div className="text-[10px] opacity-60 uppercase">{new Date(task.date).toLocaleDateString()}</div></div>
+                                                                <div className="flex gap-2"><button onClick={() => handleRestoreTask(task.id)} className="p-2 bg-green-100 text-green-700 rounded-md hover:bg-green-200 transition-colors"><RefreshCcw size={14} /></button><button onClick={() => requestPermanentDelete(task.id)} className="p-2 bg-red-100 text-red-700 rounded-md hover:bg-red-200 transition-colors"><Trash2 size={14} /></button></div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                ) : <div className={`text-center py-6 text-sm opacity-50 border-2 border-dashed rounded-xl ${styles.border} ${styles.text}`}>Trash bin is empty.</div>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </main>
+
+                    {/* MODALS */}
+                    {confirmation.isOpen && (
+                        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+                            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setConfirmation({ ...confirmation, isOpen: false })} />
+                            <div className={`relative w-full max-w-sm rounded-xl shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${styles.glass} ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
+                                <div className={`px-6 py-6 text-center`}>
+                                    <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 border-2 border-red-500"><AlertTriangle className="text-red-500" size={32} /></div>
+                                    <h3 className={`text-xl font-black uppercase ${styles.text} mb-2`}>{confirmation.title}</h3><p className={`text-sm ${styles.subText} mb-6`}>{confirmation.message}</p>
+                                    <div className="flex gap-3 justify-center"><Button variant="ghost" onClick={() => setConfirmation({ ...confirmation, isOpen: false })}>Cancel</Button><Button variant="danger" onClick={handleConfirmAction}>Confirm</Button></div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {isModalOpen && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                            <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={closeModal} />
+                            <div className={`relative w-full max-w-lg rounded-xl shadow-[8px_8px_0px_0px_rgba(0,0,0,1)] overflow-hidden transform transition-all animate-in fade-in zoom-in-95 duration-200 ${styles.glass} ${isDark ? 'bg-slate-900' : 'bg-white'}`}>
+                                <div className={`px-8 py-6 border-b-2 ${styles.border} flex justify-between items-center`}><h2 className={`text-2xl font-black uppercase ${styles.text}`}>{editingTask ? 'Edit Goal' : 'New Goal'}</h2><button onClick={closeModal} className={`p-2 rounded hover:bg-black/5 transition-colors ${styles.text}`}><X size={24} /></button></div>
+                                <form onSubmit={handleAddTask} className="p-8 space-y-6">
+                                    <div><label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${styles.text}`}>Title</label><input id="task-title-input" name="title" required defaultValue={editingTask?.title} className={`w-full px-4 py-3 rounded-xl border-2 ${styles.border} font-bold focus:outline-none focus:shadow-[4px_4px_0px_0px_var(--accent-from)] transition-all bg-transparent ${styles.text}`} placeholder="Do something epic..." /></div>
+                                    <div><label className={`block text-xs font-bold uppercase tracking-wider mb-2 ${styles.text}`}>Priority Level</label><PrioritySlider defaultValue={editingTask?.priority || 'medium'} /></div>
+                                    <div>
+                                        <div className="flex justify-between items-center mb-2"><label className={`block text-xs font-bold uppercase tracking-wider ${styles.text}`}>Description</label><Button type="button" variant="ai" onClick={handleMagicEnhance} className="text-[10px] py-1 px-3 h-auto" icon={Wand2} isLoading={isAiLoading}>Magic Refine</Button></div>
+                                        <textarea name="description" rows="3" defaultValue={editingTask?.description} className={`w-full px-4 py-3 rounded-xl border-2 ${styles.border} font-medium focus:outline-none focus:shadow-[4px_4px_0px_0px_var(--accent-from)] bg-transparent resize-none transition-all ${styles.text}`} placeholder="Add details..." />
+                                    </div>
+                                    <div className="pt-2 flex justify-end gap-3"><Button type="button" variant="ghost" onClick={closeModal}>Cancel</Button><Button type="submit" variant="primary">{editingTask ? 'Save Changes' : 'Create Goal'}</Button></div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
